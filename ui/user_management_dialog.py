@@ -1,11 +1,11 @@
 """Administrator dialog for local user lifecycle management."""
 
-from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLineEdit, QPushButton,
+from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                                QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from models.user import UserRole
 from services.auth_service import AuthError, AuthService
-from utils.dialogs import confirm, show_error, show_info
+from utils.dialogs import confirm
 
 
 class UserManagementDialog(QDialog):
@@ -21,11 +21,14 @@ class UserManagementDialog(QDialog):
         self._table = QTableWidget(0, 2)
         self._table.setHorizontalHeaderLabels(["Username", "Role"])
         self._username, self._password, self._role = QLineEdit(), QLineEdit(), QComboBox()
+        self._password.setPlaceholderText("At least 8 characters")
         self._password.setEchoMode(QLineEdit.Password)
         self._role.addItems([role.value for role in UserRole])
+        self._message = QLabel()
+        self._message.setWordWrap(True)
         form = QFormLayout()
         form.addRow("Username", self._username)
-        form.addRow("Password", self._password)
+        form.addRow("Password (8+ characters)", self._password)
         form.addRow("Role", self._role)
         add_button, role_button, delete_button, close_button = QPushButton("Add User"), QPushButton("Update Role"), QPushButton("Delete Selected"), QPushButton("Close")
         add_button.clicked.connect(self._add_user)
@@ -41,6 +44,7 @@ class UserManagementDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addWidget(self._table)
         layout.addLayout(form)
+        layout.addWidget(self._message)
         layout.addLayout(controls)
         self._refresh()
 
@@ -59,10 +63,12 @@ class UserManagementDialog(QDialog):
         # Delegate password hashing and duplicate validation to AuthService.
         try:
             self._auth.add_user(self._username.text(), self._password.text(), UserRole(self._role.currentText()))
-            self._username.clear(); self._password.clear(); self._refresh()
-            show_info(self, "User created successfully.")
+            self._username.clear()
+            self._password.clear()
+            self._refresh()
+            self._set_message("User created successfully.", is_error=False)
         except AuthError as error:
-            show_error(self, str(error))
+            self._set_message(str(error), is_error=True)
 
     def _update_role(self) -> None:
         """Change the selected user's role to the selected role value."""
@@ -75,9 +81,9 @@ class UserManagementDialog(QDialog):
         try:
             self._auth.set_role(username, UserRole(self._role.currentText()), self._acting_username)
             self._refresh()
-            show_info(self, "User role updated successfully.")
+            self._set_message("User role updated successfully.", is_error=False)
         except AuthError as error:
-            show_error(self, str(error))
+            self._set_message(str(error), is_error=True)
 
     def _delete_user(self) -> None:
         """Delete the selected account after confirmation."""
@@ -91,5 +97,13 @@ class UserManagementDialog(QDialog):
             try:
                 self._auth.delete_user(username, self._acting_username)
                 self._refresh()
+                self._set_message("User deleted successfully.", is_error=False)
             except AuthError as error:
-                show_error(self, str(error))
+                self._set_message(str(error), is_error=True)
+
+    def _set_message(self, message: str, is_error: bool) -> None:
+        """Show an in-dialog success or validation message without hiding it behind the dialog."""
+        # Inline messages make password policy and file-write failures immediately visible.
+        color = "#c62828" if is_error else "#1b5e20"
+        self._message.setStyleSheet(f"color: {color}; font-weight: 600;")
+        self._message.setText(message)

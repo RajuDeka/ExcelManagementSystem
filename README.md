@@ -75,7 +75,7 @@ Install the requirements, then run:
 build.bat
 ```
 
-The output is `dist\ExcelManagementSystem.exe`. On first EXE launch, `users.json` and `config.json` are created beside the executable; keep that folder writable so credentials and preferences can persist.
+The output is `dist\ExcelManagementSystem.exe`. Accounts and preferences are stored in `%LOCALAPPDATA%\Excel Management System`, so source and EXE launches use the same login and settings. Existing `users.json` and `config.json` files beside the source or EXE are migrated automatically on the first updated launch.
 
 ## Project structure
 

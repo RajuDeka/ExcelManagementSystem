@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from services.application_data_service import ApplicationDataService
 from services.auth_service import AuthError, AuthService
 from services.settings_service import SettingsService
 from ui.login_window import LoginWindow
@@ -13,8 +14,9 @@ from ui.main_window import MainWindow
 
 def main() -> int:
     """Create application services, authenticate, and show the main window."""
-    # Store mutable data beside the EXE when frozen, or beside source when run normally.
-    root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+    # Keep mutable accounts/preferences stable when users switch between source and EXE runs.
+    legacy_root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+    root = ApplicationDataService().prepare(legacy_root)
     application = QApplication(sys.argv)
     application.setApplicationName("Excel Management System")
     try:

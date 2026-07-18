@@ -1,0 +1,20 @@
+# Local Python environment and bytecode
+.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# Runtime data and user preferences
+config.json
+users.json
+backups/
+
+# Build products
+build/
+dist/
+*.spec
+
+# Generated sample artifacts and local agent metadata
+outputs/
+.agents/
+tools/node_modules/

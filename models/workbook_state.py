@@ -109,6 +109,36 @@ class WorkbookState:
         self._push_undo_snapshot()
         self.frame.loc[index] = values
 
+    def ensure_column(self, column: object, default: object = "") -> bool:
+        """Add a workbook column with a default value and make the schema change undoable."""
+        # Schema expansion is needed for optional features such as PhotoPath without rewriting existing workbooks.
+        return self.ensure_columns((column,), default)
+
+    def ensure_columns(self, columns, default: object = "") -> bool:
+        """Append missing columns in one undoable schema migration without changing existing column order."""
+        # A single snapshot lets users undo an automatic field upgrade as one coherent action.
+        missing = [column for column in columns if column not in self.frame.columns]
+        if not missing:
+            return False
+        self._push_undo_snapshot()
+        for column in missing:
+            self.frame[column] = default
+        return True
+
+    def ensure_column_values(self, defaults: dict[object, object]) -> bool:
+        """Append missing columns and fill blank values without reordering existing data."""
+        # Server metadata needs both a safe schema migration and usable values for older records.
+        missing = [column for column in defaults if column not in self.frame.columns]
+        blank_columns = [column for column in defaults if column in self.frame.columns and self.frame[column].map(self._is_blank).any()]
+        if not missing and not blank_columns:
+            return False
+        self._push_undo_snapshot()
+        for column in missing:
+            self.frame[column] = defaults[column]
+        for column in blank_columns:
+            self.frame.loc[self.frame[column].map(self._is_blank), column] = defaults[column]
+        return True
+
     def delete_record(self, index) -> None:
         """Remove one source record after taking an undo snapshot."""
         # Only master DataFrame state changes; no Excel write occurs here.
@@ -142,3 +172,8 @@ class WorkbookState:
         self._undo_stack.append(self.frame.copy(deep=True))
         if len(self._undo_stack) > 20:
             self._undo_stack.pop(0)
+
+    @staticmethod
+    def _is_blank(value: object) -> bool:
+        """Return whether a cell lacks a meaningful value for a safe default migration."""
+        return value is None or pd.isna(value) or (isinstance(value, str) and not value.strip())

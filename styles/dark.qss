@@ -3,8 +3,9 @@ QToolBar { background: #202b3b; border-bottom: 1px solid #3a4658; spacing: 6px; 
 QPushButton { background: #3b82f6; color: white; border: none; border-radius: 4px; padding: 7px 12px; }
 QPushButton:hover { background: #60a5fa; }
 QLineEdit, QComboBox { background: #253246; color: #e8edf6; border: 1px solid #4b5c73; border-radius: 4px; padding: 6px; }
+QPlainTextEdit { background: #253246; color: #e8edf6; border: 1px solid #4b5c73; border-radius: 4px; padding: 6px; }
 QTableView, QTableWidget { background: #202b3b; alternate-background-color: #263448; gridline-color: #3a4658; }
-QHeaderView::section { background: #2c3b50; padding: 7px; border: none; border-bottom: 1px solid #4b5c73; font-weight: 600; }
+QHeaderView::section { background: #2c3b50; padding: 7px; border: none; border-bottom: 1px solid #4b5c73; font-weight: 600; text-align: left; }
 QStatusBar { background: #202b3b; border-top: 1px solid #3a4658; }
 QToolButton { padding: 6px 9px; border-radius: 4px; color: #e8edf6; }
 QToolButton:hover { background: #2c3b50; }
@@ -12,3 +13,6 @@ QLabel#pageTitle { font-size: 20px; font-weight: 700; color: #f8fafc; }
 QLabel#workbookLabel { color: #b6c2d6; }
 QWidget#filterPanel { background: #202b3b; border: 1px solid #3a4658; border-radius: 6px; }
 QPushButton:disabled { background: #526176; color: #a9b4c4; }
+QFrame#photoPanel { background: #202b3b; border: 1px solid #3a4658; border-radius: 6px; padding: 8px; }
+QLabel#sectionTitle { font-size: 15px; font-weight: 700; }
+QLabel#photoPlaceholder { color: #b6c2d6; border: 1px dashed #526176; border-radius: 4px; }

@@ -29,18 +29,18 @@ class AuthServiceTests(unittest.TestCase):
         self._temporary_directory = tempfile.TemporaryDirectory()
         self.users_path = Path(self._temporary_directory.name) / "users.json"
         self.service = AuthService(self.users_path, FakePasswordHasher())
+        self.service.add_user("testadmin", "TestAdminPass1", UserRole.ADMIN)
 
     def tearDown(self) -> None:
         """Remove the isolated test repository."""
         self._temporary_directory.cleanup()
 
-    def test_bootstrap_admin_is_hashed_and_can_authenticate(self) -> None:
-        """Create the initial administrator with a non-plain-text password."""
-        # A new repository remains immediately usable without an external database.
+    def test_explicit_admin_is_hashed_and_can_authenticate(self) -> None:
+        """Hash an explicitly provisioned administrator without any built-in credential."""
         stored = json.loads(self.users_path.read_text(encoding="utf-8"))["users"][0]
         self.assertEqual(stored["role"], UserRole.ADMIN.value)
-        self.assertNotEqual(stored["password_hash"], "Admin@123")
-        self.assertEqual(self.service.authenticate("ADMIN", "Admin@123").username, "admin")
+        self.assertNotEqual(stored["password_hash"], "TestAdminPass1")
+        self.assertEqual(self.service.authenticate("TESTADMIN", "TestAdminPass1").username, "testadmin")
 
     def test_add_change_and_authenticate_user(self) -> None:
         """Create an editor, replace its password, and verify credentials."""
@@ -55,20 +55,20 @@ class AuthServiceTests(unittest.TestCase):
         """Prevent the only administrator from being demoted or removed."""
         # An installation must never become impossible to administer.
         with self.assertRaisesRegex(ValueError, "administrator"):
-            self.service.set_role("admin", UserRole.VIEWER, "other-admin")
+            self.service.set_role("testadmin", UserRole.VIEWER, "other-admin")
         self.service.add_user("secondadmin", "StrongPass1", UserRole.ADMIN)
-        self.service.set_role("admin", UserRole.VIEWER, "secondadmin")
-        self.assertEqual(self.service.authenticate("admin", "Admin@123").role, UserRole.VIEWER)
+        self.service.set_role("testadmin", UserRole.VIEWER, "secondadmin")
+        self.assertEqual(self.service.authenticate("testadmin", "TestAdminPass1").role, UserRole.VIEWER)
         with self.assertRaisesRegex(ValueError, "administrator"):
-            self.service.delete_user("secondadmin", "admin")
+            self.service.delete_user("secondadmin", "testadmin")
 
     def test_cannot_delete_active_user_or_duplicate_name(self) -> None:
         """Protect active user deletion and case-insensitive unique usernames."""
         # A signed-in account cannot delete itself through administrative tools.
         with self.assertRaisesRegex(ValueError, "currently signed in"):
-            self.service.delete_user("admin", "admin")
+            self.service.delete_user("testadmin", "testadmin")
         with self.assertRaisesRegex(ValueError, "already exists"):
-            self.service.add_user("ADMIN", "StrongPass1", UserRole.VIEWER)
+            self.service.add_user("TESTADMIN", "StrongPass1", UserRole.VIEWER)
 
     def test_invalid_json_is_not_silently_replaced(self) -> None:
         """Raise a recovery-friendly error for a corrupted account store."""

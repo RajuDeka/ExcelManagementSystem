@@ -55,14 +55,12 @@ class BcryptPasswordHasher:
 class AuthService:
     """Manages local bcrypt-protected user accounts in users.json."""
 
-    def __init__(self, users_path: Path, hasher: PasswordHasher | None = None, bootstrap: bool = True) -> None:
-        """Initialize the user repository and create a bootstrap account if empty."""
+    def __init__(self, users_path: Path, hasher: PasswordHasher | None = None) -> None:
+        """Initialize an empty account store; administrator provisioning is always explicit."""
         self._path = users_path
         self._hasher = hasher or BcryptPasswordHasher()
-        if bootstrap and not self._path.exists():
+        if not self._path.exists():
             self._write([])
-        if bootstrap and not self.list_users():
-            self.add_user("admin", "Admin@123", UserRole.ADMIN)
 
     def authenticate(self, username: str, password: str) -> User | None:
         """Return the matching user when the supplied password is valid."""

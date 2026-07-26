@@ -1,0 +1,5 @@
+Copy the central Excel workbook into this folder and rename it to:
+
+authoritative.xlsx
+
+Do not distribute this workbook or the server_data folder to Client PCs.

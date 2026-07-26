@@ -12,7 +12,19 @@ backups/
 # Build products
 build/
 dist/
+server_build/
+server_dist/
+server_data/
+client_build/
+client_dist/
+server_setup_build/
+server_config.json
 *.spec
+
+# Locally assembled release package binaries and live server configuration
+ExcelManagementSystem_Deployment/CLIENT_PC/*.exe
+ExcelManagementSystem_Deployment/SERVER_PC/*.exe
+ExcelManagementSystem_Deployment/SERVER_PC/data/authoritative.xlsx
 
 # Generated sample artifacts and local agent metadata
 outputs/

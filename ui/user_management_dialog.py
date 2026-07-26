@@ -4,17 +4,17 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLa
                                QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from models.user import UserRole
-from services.auth_service import AuthError, AuthService
-from utils.dialogs import confirm
+from repositories.repository import RecordRepository, RepositoryError
+from utils.dialogs import confirm, show_error
 
 
 class UserManagementDialog(QDialog):
     """Allows administrators to add and remove local user accounts."""
 
-    def __init__(self, auth_service: AuthService, acting_username: str, parent=None) -> None:
+    def __init__(self, repository: RecordRepository, acting_username: str, parent=None) -> None:
         """Create user administration controls for the active admin."""
         super().__init__(parent)
-        self._auth = auth_service
+        self._repository = repository
         self._acting_username = acting_username
         self.setWindowTitle("Manage Users")
         self.resize(560, 390)
@@ -51,7 +51,7 @@ class UserManagementDialog(QDialog):
     def _refresh(self) -> None:
         """Reload the account table from local storage."""
         # Rebuild the small account grid after each change.
-        users = self._auth.list_users()
+        users = self._repository.list_users()
         self._table.setRowCount(len(users))
         for row, user in enumerate(users):
             self._table.setItem(row, 0, QTableWidgetItem(user.username))
@@ -62,12 +62,12 @@ class UserManagementDialog(QDialog):
         """Create a user from the form's validated input."""
         # Delegate password hashing and duplicate validation to AuthService.
         try:
-            self._auth.add_user(self._username.text(), self._password.text(), UserRole(self._role.currentText()))
+            self._repository.add_user(self._username.text(), self._password.text(), UserRole(self._role.currentText()))
             self._username.clear()
             self._password.clear()
             self._refresh()
             self._set_message("User created successfully.", is_error=False)
-        except AuthError as error:
+        except RepositoryError as error:
             self._set_message(str(error), is_error=True)
 
     def _update_role(self) -> None:
@@ -79,10 +79,10 @@ class UserManagementDialog(QDialog):
             return
         username = self._table.item(row, 0).text()
         try:
-            self._auth.set_role(username, UserRole(self._role.currentText()), self._acting_username)
+            self._repository.set_user_role(username, UserRole(self._role.currentText()), self._acting_username)
             self._refresh()
             self._set_message("User role updated successfully.", is_error=False)
-        except AuthError as error:
+        except RepositoryError as error:
             self._set_message(str(error), is_error=True)
 
     def _delete_user(self) -> None:
@@ -95,10 +95,10 @@ class UserManagementDialog(QDialog):
         username = self._table.item(row, 0).text()
         if confirm(self, f"Delete user '{username}'? This cannot be undone."):
             try:
-                self._auth.delete_user(username, self._acting_username)
+                self._repository.delete_user(username, self._acting_username)
                 self._refresh()
                 self._set_message("User deleted successfully.", is_error=False)
-            except AuthError as error:
+            except RepositoryError as error:
                 self._set_message(str(error), is_error=True)
 
     def _set_message(self, message: str, is_error: bool) -> None:

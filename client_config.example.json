@@ -1,0 +1,10 @@
+{
+  "app_name": "Excel Management System",
+  "theme": "dark",
+  "page_size": 250,
+  "data_mode": "server",
+  "server_url": "http://SERVER_NAME_OR_PRIVATE_IP:8765",
+  "server_timeout_seconds": 4,
+  "server_retries": 1,
+  "server_poll_interval_seconds": 5
+}

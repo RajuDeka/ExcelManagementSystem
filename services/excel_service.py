@@ -55,6 +55,8 @@ class ExcelService:
             workbook = load_workbook(file_path, read_only=False, data_only=False)
             try:
                 selected_name = self._resolve_sheet_name(workbook.sheetnames, sheet_name)
+                if selected_name == "FieldDefinitions" and len(workbook.sheetnames) > 1 and sheet_name == 0:
+                    selected_name = next(name for name in workbook.sheetnames if name != "FieldDefinitions")
                 worksheet = workbook[selected_name]
                 grouped_header_row = self._find_grouped_header_row(worksheet)
                 if grouped_header_row is None:
@@ -91,7 +93,8 @@ class ExcelService:
         assert self._workbook_info is not None
         return frame, list(self._workbook_info.sheet_names), self._workbook_info.sheet_name
 
-    def save(self, frame: pd.DataFrame, path: str | Path | None = None, sheet_name: str | None = None) -> Path:
+    def save(self, frame: pd.DataFrame, path: str | Path | None = None, sheet_name: str | None = None,
+             field_definitions: pd.DataFrame | None = None) -> Path:
         """Save a DataFrame and automatically create a backup before overwriting."""
         # Preserve the opened workbook when possible; otherwise create a clean workbook.
         destination = Path(path) if path is not None else self._default_destination()
@@ -110,6 +113,8 @@ class ExcelService:
             layout = self._workbook_info if self._workbook_info and self._workbook_info.sheet_name == worksheet.title else None
             self._write_frame(worksheet, frame, data_start_row=layout.data_start_row if layout else 2,
                               preserve_headers=bool(layout and layout.uses_grouped_headers))
+            if field_definitions is not None:
+                self._write_field_definitions(workbook, field_definitions)
             workbook.save(destination)
             self._workbook_info = WorkbookInfo(destination, worksheet.title, tuple(workbook.sheetnames),
                                                layout.data_start_row if layout else 2,
@@ -120,10 +125,11 @@ class ExcelService:
         except (BadZipFile, OSError, ValueError) as error:
             raise ExcelServiceError("The workbook could not be saved. Check disk space and file permissions.") from error
 
-    def save_as(self, frame: pd.DataFrame, destination: str | Path, sheet_name: str | None = None) -> Path:
+    def save_as(self, frame: pd.DataFrame, destination: str | Path, sheet_name: str | None = None,
+                field_definitions: pd.DataFrame | None = None) -> Path:
         """Save the DataFrame under a new .xlsx filename, retaining source formatting when available."""
         # save() copies the previously opened workbook before applying changed cell values.
-        return self.save(frame, destination, sheet_name)
+        return self.save(frame, destination, sheet_name, field_definitions)
 
     def export(self, frame: pd.DataFrame, path: str | Path, sheet_name: str = "Export",
                progress_callback: Callable[[int, int], bool | None] | None = None) -> Path:
@@ -249,6 +255,8 @@ class ExcelService:
         if not preserve_headers:
             for column_index, column_name in enumerate(frame.columns, start=1):
                 worksheet.cell(1, column_index).value = self._excel_value(column_name)
+        elif column_count > old_columns:
+            self._write_grouped_added_headers(worksheet, frame.columns, old_columns, data_start_row)
         for row_offset, values in enumerate(frame.itertuples(index=False, name=None), start=data_start_row):
             for column_index, value in enumerate(values, start=1):
                 worksheet.cell(row_offset, column_index).value = self._excel_value(value)
@@ -258,12 +266,31 @@ class ExcelService:
         if not preserve_headers:
             self._resize_table_ranges(worksheet, row_count + 1, column_count)
 
+    def _write_field_definitions(self, workbook, frame: pd.DataFrame) -> None:
+        """Write the managed FieldDefinitions worksheet without changing the active Records worksheet."""
+        # This sheet stores field metadata separately so arbitrary Records headers never become UI controls.
+        worksheet = self._get_or_create_sheet(workbook, "FieldDefinitions")
+        self._write_frame(worksheet, frame, data_start_row=2, preserve_headers=False)
+
     @staticmethod
     def _report_progress(callback: Callable[[int, int], bool | None] | None, completed: int, total: int) -> None:
         """Notify an optional caller of export progress and honor cancellation."""
         # This engine callback is GUI-free; a UI may process events or update a dialog.
         if callback is not None and callback(completed, total) is False:
             raise ExportCancelledError("Export cancelled.")
+
+    @staticmethod
+    def _write_grouped_added_headers(worksheet, columns, old_columns: int, data_start_row: int) -> None:
+        """Append headers for new fields to the child row of an existing grouped-header worksheet."""
+        # Leaving the parent cell blank makes a new field such as PhotoPath a standalone flattened header on reopen.
+        header_row = data_start_row - 1
+        for column_index in range(old_columns + 1, len(columns) + 1):
+            cell = worksheet.cell(header_row, column_index)
+            cell.value = ExcelService._excel_value(columns[column_index - 1])
+            if old_columns:
+                source = worksheet.cell(header_row, old_columns)
+                cell._style = copy(source._style)
+                cell.number_format = source.number_format
 
     @staticmethod
     def _extend_styles(worksheet, old_rows: int, old_columns: int, required_rows: int, required_columns: int,

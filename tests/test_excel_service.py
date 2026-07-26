@@ -3,6 +3,7 @@
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import pandas as pd
@@ -97,6 +98,16 @@ class ExcelServiceTests(unittest.TestCase):
         with self.assertRaises(ExcelServiceError):
             ExcelService().open_workbook(self.root / "not_excel.csv")
 
+    def test_corrupted_workbook_and_locked_file_return_friendly_errors(self) -> None:
+        """Translate common corruption and Excel-lock failures instead of leaking backend exceptions."""
+        corrupted = self.root / "corrupted.xlsx"
+        corrupted.write_bytes(b"not a workbook")
+        with self.assertRaisesRegex(ExcelServiceError, "invalid, corrupted"):
+            ExcelService().open_workbook(corrupted)
+        with patch("services.excel_service.load_workbook", side_effect=PermissionError):
+            with self.assertRaisesRegex(ExcelServiceError, "Close it in Excel"):
+                ExcelService().open_workbook(self.path)
+
     def test_empty_or_styled_only_sheet_returns_empty_dataframe(self) -> None:
         """Avoid phantom columns when a worksheet has formatting but no header values."""
         # Empty Excel templates should open safely without inventing an unnamed field.
@@ -149,6 +160,35 @@ class ExcelServiceTests(unittest.TestCase):
         self.assertEqual(sheet["B4"].value, "Name with relationship")
         self.assertEqual(sheet["F5"].value, "Updated Address")
         self.assertIn("B3:C3", {str(merged) for merged in sheet.merged_cells.ranges})
+        saved.close()
+
+    def test_grouped_headers_preserve_new_photo_path_column_on_reopen(self) -> None:
+        """Append PhotoPath as a standalone child header without breaking grouped worksheet layout."""
+        path = self.root / "grouped-photo.xlsx"
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.merge_cells("A1:C1")
+        sheet["A1"] = "Personnel"
+        sheet.merge_cells("A3:A4")
+        sheet.merge_cells("B3:C3")
+        sheet["A3"] = "Army Number"
+        sheet["B3"] = "Personal"
+        sheet["B4"] = "Name"
+        sheet["C4"] = "Rank"
+        sheet.append(["EX001", "Ada", "Hav"])
+        workbook.save(path)
+        workbook.close()
+
+        engine = ExcelService()
+        frame = engine.open_workbook(path)
+        frame["PhotoPath"] = "data/photos/EX001.jpg"
+        engine.save(frame)
+        reopened = ExcelService().open_workbook(path)
+
+        self.assertEqual(reopened.loc[0, "PhotoPath"], "data/photos/EX001.jpg")
+        saved = load_workbook(path)
+        self.assertEqual(saved.active["D4"].value, "PhotoPath")
+        self.assertIn("B3:C3", {str(merged) for merged in saved.active.merged_cells.ranges})
         saved.close()
 
     def test_all_column_search_is_case_insensitive_and_supports_partial_matches(self) -> None:

@@ -1,0 +1,8 @@
+{
+  "host": "0.0.0.0",
+  "port": 8765,
+  "workbook": "data\\authoritative.xlsx",
+  "data_root": "server_data",
+  "token_secret": "REPLACE_WITH_A_LONG_RANDOM_SECRET",
+  "token_ttl_minutes": 480
+}

@@ -30,7 +30,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-"%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --onefile --windowed --name "ExcelManagementSystem" --collect-all bcrypt --collect-all openpyxl --collect-all pandas --add-data "styles;styles" --add-data "sample.xlsx;." main.py
+"%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --onefile --windowed --name "ExcelManagementSystem" --collect-all bcrypt --collect-all openpyxl --collect-all pandas --collect-all PIL --add-data "styles;styles" --add-data "sample.xlsx;." main.py
 if errorlevel 1 (
   echo.
   echo ERROR: PyInstaller could not create the EXE. Review the messages above.

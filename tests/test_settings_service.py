@@ -15,11 +15,13 @@ class SettingsServiceTests(unittest.TestCase):
         # A missing config should still supply every main-window preference safely.
         with tempfile.TemporaryDirectory() as directory:
             settings = SettingsService(Path(directory) / "config.json").load()
-        self.assertEqual(settings["theme"], "light")
+        self.assertEqual(settings["theme"], "dark")
         self.assertEqual(settings["recent_files"], [])
         self.assertEqual(settings["last_opened_file"], "")
         self.assertEqual(settings["window_geometry"], "")
         self.assertEqual(settings["window_state"], "")
+        self.assertEqual(settings["data_mode"], "server")
+        self.assertEqual(settings["server_url"], "")
 
 
 if __name__ == "__main__":

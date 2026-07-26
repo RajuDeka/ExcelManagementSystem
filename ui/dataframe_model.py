@@ -1,6 +1,5 @@
 """Qt table model that efficiently exposes a pandas DataFrame."""
 
-import pandas as pd
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 from PySide6.QtGui import QColor, QBrush
 
@@ -8,21 +7,21 @@ from PySide6.QtGui import QColor, QBrush
 class DataFrameModel(QAbstractTableModel):
     """Read-only Qt model backed by the currently visible DataFrame page."""
 
-    def __init__(self, frame: pd.DataFrame | None = None) -> None:
+    def __init__(self, frame=None) -> None:
         """Initialize the model with optional data and edit permission."""
         super().__init__()
-        self._frame = frame.copy() if frame is not None else pd.DataFrame()
+        self._frame = frame.copy() if frame is not None else _EmptyFrame()
         self._highlighted_indexes: set = set()
         self._highlight_brush = QBrush(QColor("#fff0a6"))
 
-    def set_frame(self, frame: pd.DataFrame) -> None:
+    def set_frame(self, frame) -> None:
         """Replace the visible data efficiently in one model reset."""
         # A reset is faster and less error-prone for broad filter changes.
         self.beginResetModel()
         self._frame = frame.copy()
         self.endResetModel()
 
-    def frame(self) -> pd.DataFrame:
+    def frame(self):
         """Return a defensive copy of the visible data."""
         # Prevent callers from changing model state without notifications.
         return self._frame.copy()
@@ -52,10 +51,24 @@ class DataFrameModel(QAbstractTableModel):
         if role not in (Qt.DisplayRole, Qt.EditRole):
             return None
         value = self._frame.iat[index.row(), index.column()]
-        return "" if pd.isna(value) else str(value)
+        try:
+            return "" if value is None or value != value else str(value)
+        except ValueError:
+            return str(value)
 
     def headerData(self, section: int, orientation: Qt.Orientation, role: int = Qt.DisplayRole):  # noqa: N802
         """Return horizontal headers and one-based vertical row labels."""
         if role != Qt.DisplayRole:
             return None
-        return str(self._frame.columns[section]) if orientation == Qt.Horizontal else str(section + 1)
+        return str(self._frame.columns[section]).upper() if orientation == Qt.Horizontal else str(section + 1)
+
+
+class _EmptyFrame:
+    """Provide the minimal DataFrame-like empty shape required before a repository supplies records."""
+
+    columns = ()
+    index = ()
+
+    def copy(self):
+        """Return this immutable empty frame placeholder."""
+        return self
